@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>3D Survival v27 GFX</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#7cb9e8;font-family:sans-serif;color:#fff;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:10}
+.bar{background:rgba(15,20,25,.68);backdrop-filter:blur(6px);padding:6px 12px;border-radius:6px;font-size:13px;border:1px solid rgba(255,255,255,.15);pointer-events:auto}
+.btns{display:flex;gap:6px;pointer-events:auto}
+button{background:rgba(30,38,46,.82);color:#fff;border:1px solid rgba(255,255,255,.22);padding:7px 11px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer}
+button:active{background:#d96b27}
+#cross{position:fixed;top:50%;left:50%;width:10px;height:10px;border:2px solid rgba(255,255,255,.85);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:9}
+#joy{position:fixed;bottom:24px;left:24px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.3);z-index:11}
+#knob{position:absolute;top:35px;left:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.65)}
+#act{position:fixed;bottom:24px;right:20px;display:grid;grid-template-columns:repeat(3,64px);gap:8px;z-index:11}
+.abtn{height:64px;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(20,25,30,.75);border:2px solid rgba(255,255,255,.3)}
+.fire{background:rgba(200,55,35,.85);border-color:#ff9e80}
+#hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:11}
+.slot{width:54px;height:54px;background:rgba(20,24,28,.75);border:2px solid rgba(255,255,255,.2);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;text-align:center}
+.slot.active{border-color:#e67e22;background:rgba(230,126,34,.35)}
+#vitals{position:fixed;bottom:80px;right:20px;width:140px;display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:10}
+.vrow{height:14px;background:rgba(0,0,0,.6);border-radius:3px;overflow:hidden;position:relative;font-size:10px;line-height:14px;padding-left:5px}
+.vfill{position:absolute;top:0;left:0;bottom:0;z-index:-1}
+.modal{display:none;position:fixed;inset:0;background:rgba(12,16,20,.78);backdrop-filter:blur(10px);z-index:20;padding:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.rust-grid{display:grid;grid-template-columns:180px 1fr 240px;gap:12px;max-width:920px;margin:36px auto 10px;align-items:start}
+.panel{background:rgba(28,33,38,.78);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px}
+.inv-cells{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;touch-action:pan-y}
+.cell{aspect-ratio:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;position:relative;cursor:pointer}
+.cell span.cnt{position:absolute;bottom:2px;right:4px;font-size:10px;color:#ffd54f;font-weight:bold}
+.craft-list{max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:6px}
+.citem{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.07);padding:7px 9px;border-radius:5px;border:1px solid rgba(255,255,255,.12);font-size:12px}
+#build-bar{display:none;position:fixed;top:52px;left:50%;transform:translateX(-50%);background:rgba(20,25,30,.85);padding:6px;border-radius:8px;gap:5px;z-index:12}
+input{background:#1c2228;color:#fff;border:1px solid #555;padding:7px;border-radius:5px;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cross"></div>
+<div id="hud">
+  <div class="bar" id="loc">Южный Берег | ВБ: 0 | Скрап: 0</div>
+  <div class="btns">
+    <button onclick="openM('invM')">ИНВЕНТАРЬ / КРАФТ</button>
+    <button onclick="openM('furnM')">ПЕЧЬ</button>
+    <button onclick="openM('setM')">⚙ МП</button>
+  </div>
+</div>
+
+<div id="build-bar">
+  <button onclick="bType='found'">Фундамент</button>
+  <button onclick="bType='wall'">Стена</button>
+  <button onclick="bType='win'">Окно</button>
+  <button onclick="bType='doorway'">Проём</button>
+  <button onclick="bType='stairs'">Лестница</button>
+  <button onclick="bType='roof'">Потолок</button>
+</div>
+
+<div id="vitals">
+  <div class="vrow"><div class="vfill" id="hpB" style="width:100%;background:#4caf50"></div>HP: <b id="hpT">100</b></div>
+  <div class="vrow"><div class="vfill" id="wtB" style="width:90%;background:#2196f3"></div>Вода: <b id="wtT">90</b></div>
+  <div class="vrow"><div class="vfill" id="fdB" style="width:85%;background:#ff9800"></div>Еда: <b id="fdT">85</b></div>
+</div>
+
+<div id="joy"><div id="knob"></div></div>
+<div id="hotbar"></div>
+<div id="act">
+  <div class="abtn" onclick="toggleZoom()">ЗУМ</div>
+  <div class="abtn" onclick="interact()">ВЗЯТЬ / ОТКР</div>
+  <div class="abtn" onclick="jump()">ПРЫЖОК</div>
+  <div class="abtn" onclick="reloadW()">ПЕРЕЗАР (R)</div>
+  <div class="abtn" onclick="upgradeHit()">КИЯНКА</div>
+  <div class="abtn fire" id="fireBtn">ОГОНЬ / УДАР</div>
+</div>
+
+<!-- Инвентарь и Крафт в стиле Rust -->
+<div id="invM" class="modal">
+  <div style="display:flex;justify-content:space-between;max-width:920px;margin:0 auto">
+    <h3>ИНВЕНТАРЬ И ВЕРСТАК (Уровень рядом: <span id="wbLvl">0</span>)</h3>
+    <button onclick="closeM('invM')">ЗАКРЫТЬ ✕</button>
+  </div>
+  <div class="rust-grid">
+    <div class="panel" style="text-align:center">
+      <div style="font-size:12px;margin-bottom:6px;color:#aaa">ВЫЖИВШИЙ</div>
+      <svg id="charSvg" width="140" height="220" viewBox="0 0 140 220">
+        <!-- Ноги -->
+        <rect x="46" y="135" width="20" height="72" rx="6" fill="#d29b72"/>
+        <rect x="74" y="135" width="20" height="72" rx="6" fill="#d29b72"/>
+        <!-- Шорты -->
+        <rect x="44" y="125" width="52" height="28" rx="4" fill="#3b4d6b"/>
+        <!-- Торс -->
+        <rect x="42" y="62" width="56" height="66" rx="10" fill="#dca57c"/>
+        <!-- Руки -->
+        <rect x="24" y="66" width="16" height="62" rx="7" fill="#d29b72"/>
+        <rect x="100" y="66" width="16" height="62" rx="7" fill="#d29b72"/>
+        <!-- Шея и Голова с лицом -->
+        <rect x="61" y="50" width="18" height="14" fill="#c98e65"/>
+        <ellipse cx="70" cy="32" rx="18" ry="22" fill="#e0ab82"/>
+        <!-- Причёска -->
+        <path d="M52 26 Q70 6 88 26 Q86 14 70 13 Q54 14 52 26 Z" fill="#3b281c"/>
+        <!-- Брови, Глаза, Нос, Рот -->
+        <line x1="60" y1="26" x2="66" y2="25" stroke="#2c1d13" stroke-width="2"/>
+        <line x1="74" y1="25" x2="80" y2="26" stroke="#2c1d13" stroke-width="2"/>
+        <circle cx="63" cy="30" r="2" fill="#1e272e"/>
+        <circle cx="77" cy="30" r="2" fill="#1e272e"/>
+        <path d="M70 30 L68 38 L72 38" fill="none" stroke="#b57a52" stroke-width="1.5"/>
+        <path d="M64 44 Q70 47 76 44" fill="none" stroke="#8c4a3c" stroke-width="1.8"/>
+        <!-- Слои брони -->
+        <g id="armHead"></g>
+        <g id="armChest"></g>
+        <g id="armLegs"></g>
+      </svg>
+      <div style="font-size:11px;margin:4px 0;color:#ccc">Экипировка (7 слотов)</div>
+      <div id="wearSlots" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
+    </div>
+
+    <div class="panel">
+      <div style="font-size:12px;margin-bottom:6px;color:#ccc">РЮКЗАК (24 ячеек) — нажмите на предмет</div>
+      <div class="inv-cells" id="invGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div style="font-size:12px;margin-bottom:6px;color:#ffab40">БЫСТРЫЙ КРАФТ RUST</div>
+      <div class="craft-list" id="craftList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Печь -->
+<div id="furnM" class="modal">
+  <div class="panel" style="max-width:420px;margin:60px auto">
+    <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+      <h3>ПЛАВИЛЬНАЯ ПЕЧЬ</h3>
+      <button onclick="closeM('furnM')">✕</button>
+    </div>
+    <p id="furnInfo" style="font-size:13px;margin-bottom:10px"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="smelt('metal')">Переплавить Железо (10 руды + 5 дерева)</button>
+      <button onclick="smelt('sulfur')">Переплавить Серу (10 серы + 5 дерева)</button>
+      <button onclick="smelt('hqm')">Переплавить МВК (5 МВК-руды + 10 дерева)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Настройки и Мультиплеер -->
+<div id="setM" class="modal">
+  <div class="panel" style="max-width:420px;margin:60px auto">
+    <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+      <h3>МУЛЬТИПЛЕЕР И НАСТРОЙКИ</h3>
+      <button onclick="closeM('setM')">✕</button>
+    </div>
+    <p style="font-size:12px;color:#ccc;margin-bottom:6px">Локальный сервер WebSocket (IP:порт из Termux):</p>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <input id="wsUrl" value="192.168.1.8:8095" style="flex:1">
+      <button onclick="connectWS()">Подключиться</button>
+    </div>
+    <p style="font-size:12px">Статус сети: <b id="netStat" style="color:#ffab40">Офлайн</b></p>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', {antialias:true});
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;if(gl)gl.viewport(0,0,canvas.width,canvas.height);}
+addEventListener('resize',resize);resize();
+
+// GPU Шейдер с процедурными текстурами Rust, солнцем, волнами и туманом
+const vs = `
+attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv;
+uniform mat4 uProj, uView, uModel;
+varying vec3 vNorm, vWorld; varying vec2 vUv;
+void main(){
+  vec4 w = uModel * vec4(aPos,1.0);
+  vWorld = w.xyz;
+  vNorm = mat3(uModel) * aNorm;
+  vUv = aUv;
+  gl_Position = uProj * uView * w;
+}`;
+const fs = `
+precision mediump float;
+varying vec3 vNorm, vWorld; varying vec2 vUv;
+uniform vec3 uCol; uniform float uType, uTime;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float noise(vec2 p){
+  vec2 i=floor(p), f=fract(p);
+  f=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+}
+void main(){
+  vec3 n = normalize(vNorm);
+  vec3 sunDir = normalize(vec3(0.45, 0.72, -0.52));
+  float diff = max(dot(n, sunDir), 0.0)*0.75 + 0.35;
+  vec3 col = uCol;
+  vec2 uv = vWorld.xz * 0.45;
+  if(uType == 1.0){ // Трава и песок с микротекстурой Rust
+    float g = noise(uv*4.0)*0.18 + noise(uv*16.0)*0.08;
+    float d = length(vWorld.xz);
+    vec3 grass = vec3(0.28,0.44,0.20) + g;
+    vec3 sand = vec3(0.78,0.70,0.48) + g*0.7;
+    col = mix(grass, sand, smoothstep(165.0, 195.0, d));
+  } else if(uType == 2.0){ // Море с волнами и бликами солнца
+    float w1 = sin(vWorld.x*0.35 + uTime*2.2)*0.05 + cos(vWorld.z*0.35 + uTime*1.8)*0.05;
+    float spec = pow(max(dot(reflect(-sunDir, normalize(vec3(w1,1.0,w1))), normalize(vec3(0.0,0.6,0.8))),0.0), 24.0);
+    col = vec3(0.08, 0.42, 0.62) + w1 + vec3(1.0,0.92,0.7)*spec*0.65;
+  } else if(uType == 3.0){ // Дерево / Ржавый металл / Камень
+    float grain = noise(vUv*18.0)*0.16 - 0.08;
+    col += grain;
+  }
+  col *= diff;
+  // Атмосферная солнечная дымка Rust
+  float dist = length(vWorld.xz);
+  float fog = smoothstep(140.0, 420.0, dist);
+  vec3 skyCol = vec3(0.76, 0.87, 0.96);
+  col = mix(col, skyCol, fog*0.65);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function mkShader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
+const prog = gl.createProgram();
+gl.attachShader(prog,mkShader(gl.VERTEX_SHADER,vs));
+gl.attachShader(prog,mkShader(gl.FRAGMENT_SHADER,fs));
+gl.linkProgram(prog); gl.useProgram(prog);
+
+// Куб с нормалями и UV
+const cubeData = new Float32Array([
+  // F
+  -.5,-.5,.5, 0,0,1, 0,0,  .5,-.5,.5, 0,0,1, 1,0,  .5,.5,.5, 0,0,1, 1,1,
+  -.5,-.5,.5, 0,0,1, 0,0,  .5,.5,.5, 0,0,1, 1,1, -.5,.5,.5, 0,0,1, 0,1,
+  // B
+  .5,-.5,-.5, 0,0,-1, 0,0, -.5,-.5,-.5, 0,0,-1, 1,0, -.5,.5,-.5, 0,0,-1, 1,1,
+  .5,-.5,-.5, 0,0,-1, 0,0, -.5,.5,-.5, 0,0,-1, 1,1, .5,.5,-.5, 0,0,-1, 0,1,
+  // T
+  -.5,.5,.5, 0,1,0, 0,0, .5,.5,.5, 0,1,0, 1,0, .5,.5,-.5, 0,1,0, 1,1,
+  -.5,.5,.5, 0,1,0, 0,0, .5,.5,-.5, 0,1,0, 1,1, -.5,.5,-.5, 0,1,0, 0,1,
+  // Bo
+  -.5,-.5,-.5, 0,-1,0, 0,0, .5,-.5,-.5, 0,-1,0, 1,0, .5,-.5,.5, 0,-1,0, 1,1,
+  -.5,-.5,-.5, 0,-1,0, 0,0, .5,-.5,.5, 0,-1,0, 1,1, -.5,-.5,.5, 0,-1,0, 0,1,
+  // R
+  .5,-.5,.5, 1,0,0, 0,0, .5,-.5,-.5, 1,0,0, 1,0, .5,.5,-.5, 1,0,0, 1,1,
+  .5,-.5,.5, 1,0,0, 0,0, .5,.5,-.5, 1,0,0, 1,1, .5,.5,.5, 1,0,0, 0,1,
+  // L
+  -.5,-.5,-.5, -1,0,0, 0,0, -.5,-.5,.5, -1,0,0, 1,0, -.5,.5,.5, -1,0,0, 1,1,
+  -.5,-.5,-.5, -1,0,0, 0,0, -.5,.5,.5, -1,0,0, 1,1, -.5,.5,-.5, -1,0,0, 0,1
+]);
+const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,cubeData,gl.STATIC_DRAW);
+const aPos=gl.getAttribLocation(prog,'aPos'), aNorm=gl.getAttribLocation(prog,'aNorm'), aUv=gl.getAttribLocation(prog,'aUv');
+gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,32,0);
+gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm,3,gl.FLOAT,false,32,12);
+gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv,2,gl.FLOAT,false,32,24);
+
+const uProj=gl.getUniformLocation(prog,'uProj'), uView=gl.getUniformLocation(prog,'uView'), uModel=gl.getUniformLocation(prog,'uModel');
+const uCol=gl.getUniformLocation(prog,'uCol'), uType=gl.getUniformLocation(prog,'uType'), uTime=gl.getUniformLocation(prog,'uTime');
+
+// Матрицы
+function mat4Persp(fov,asp,n,f){const t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)/(n-f),-1, 0,0,(2*f*n)/(n-f),0]);}
+function mat4Mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)o[i*4+j]=a[i*4]*b[j]+a[i*4+1]*b[4+j]+a[i*4+2]*b[8+j]+a[i*4+3]*b[12+j];return o;}
+function mat4Model(x,y,z,sx,sy,sz,ry=0,rx=0){
+  const cy=Math.cos(ry),sy1=Math.sin(ry),cx=Math.cos(rx),sx1=Math.sin(rx);
+  const t=new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+  const rY=new Float32Array([cy,0,-sy1,0, 0,1,0,0, sy1,0,cy,0, 0,0,0,1]);
+  const rX=new Float32Array([1,0,0,0, 0,cx,sx1,0, 0,-sx1,cx,0, 0,0,0,1]);
+  const s=new Float32Array([sx,0,0,0, 0,sy,0,0, 0,0,sz,0, 0,0,0,1]);
+  return mat4Mul(s, mat4Mul(rX, mat4Mul(rY, t)));
+}
+function mat4View(px,py,pz,yaw,pitch){
+  const cy=Math.cos(-yaw),sy=Math.sin(-yaw),cp=Math.cos(-pitch),sp=Math.sin(-pitch);
+  const t=new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, -px,-py,-pz,1]);
+  const rY=new Float32Array([cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1]);
+  const rX=new Float32Array([1,0,0,0, 0,cp,sp,0, 0,-sp,cp,0, 0,0,0,1]);
+  return mat4Mul(t, mat4Mul(rY, rX));
+}
+function drawBox(x,y,z,sx,sy,sz,col,type=3,ry=0,rx=0){
+  gl.uniformMatrix4fv(uModel,false,mat4Model(x,y,z,sx,sy,sz,ry,rx));
+  gl.uniform3fv(uCol,col); gl.uniform1f(uType,type);
+  gl.drawArrays(gl.TRIANGLES,0,36);
+}
+
+// Состояние игрока и инвентарь Rust
+const player = {x:0, y:1.8, z:175, vy:0, yaw:0, pitch:0, hp:100, water:90, food:85, zoom:false, swing:0};
+const inv = {
+  wood:400, stone:300, metal:150, sulfur:80, hqm:20, scrap:120, cloth:40, gunpowder:60,
+  metal_ore:40, sulfur_ore:30, hqm_ore:10,
+  arrow:20, ammo9:30, ammo556:40
+};
+const hotbar = [
+  {id:'rock',name:'Камень',icon:'🪨'},
+  {id:'bow',name:'Лук',icon:'🏹'},
+  {id:'revolver',name:'Револьвер',icon:'🔫'},
+  {id:'tommy',name:'Томик',icon:'⚙️'},
+  {id:'semi',name:'Берданка',icon:'🎯'},
+  {id:'ak',name:'АК-47',icon:'🔥'},
+  {id:'bolt',name:'Болтовка',icon:'🔭'},
+  {id:'plan',name:'План стройки',icon:'📐'}
+];
+let curSlot = 0, bType = 'found';
+const ammoInMag = {bow:1, revolver:8, tommy:20, semi:16, ak:30, bolt:4};
+const maxMag = {bow:1, revolver:8, tommy:20, semi:16, ak:30, bolt:4};
+const wear = [null,null,null,null,null,null,null];
+
+const recipes = [
+  {id:'arrow',name:'Стрелы x4',wb:0,cost:{wood:20,stone:10},give:()=>{inv.arrow+=4;}},
+  {id:'plan',name:'План стройки',wb:0,cost:{wood:20},give:()=>{alert('План стройки уже в 8 слоте!');}},
+  {id:'door',name:'Дверь с замком',wb:0,cost:{wood:150},give:()=>placeStruct('door')},
+  {id:'tc',name:'Шкаф (TC)',wb:0,cost:{wood:200},give:()=>placeStruct('tc')},
+  {id:'furn',name:'Печь',wb:0,cost:{stone:150,wood:50},give:()=>placeStruct('furn')},
+  {id:'wb1',name:'Верстак 1 ур.',wb:0,cost:{wood:200,metal:50,scrap:25},give:()=>placeStruct('wb1')},
+  {id:'wb2',name:'Верстак 2 ур.',wb:1,cost:{metal:200,hqm:10,scrap:75},give:()=>placeStruct('wb2')},
+  {id:'wb3',name:'Верстак 3 ур.',wb:2,cost:{metal:400,hqm:30,scrap:150},give:()=>placeStruct('wb3')},
+  {id:'ammo9',name:'Патроны 9мм x10',wb:1,cost:{metal:15,gunpowder:10},give:()=>{inv.ammo9+=10;}},
+  {id:'ammo556',name:'Патроны 5.56 x10',wb:2,cost:{metal:25,gunpowder:20},give:()=>{inv.ammo556+=10;}},
+  {id:'arm_wood',name:'Деревянная броня',wb:0,cost:{wood:150,cloth:10},give:()=>equipArmor('wood')},
+  {id:'arm_road',name:'Броня из знаков',wb:2,cost:{metal:120,cloth:20},give:()=>equipArmor('road')},
+  {id:'arm_hqm',name:'МВК-броня (Топ)',wb:3,cost:{hqm:25,metal:100,scrap:40},give:()=>equipArmor('hqm')}
+];
+
+// Объекты мира (Деревья, камни, бочки со скрапом, РТ и постройки)
+const worldObjs = [];
+const structs = [];
+const clouds = [];
+for(let i=0;i<18;i++) clouds.push({x:(Math.random()-.5)*500, y:75+Math.random()*25, z:(Math.random()-.5)*500, s:20+Math.random()*25});
+
+// Генерация природы и бочек
+for(let i=0;i<120;i++){
+  const a=Math.random()*Math.PI*2, r=20+Math.random()*145;
+  const x=Math.cos(a)*r, z=Math.sin(a)*r;
+  if(i%3===0) worldObjs.push({t:'tree',x,z,r:0.9,hp:100});
+  else if(i%3===1) worldObjs.push({t:'rock',x,z,r:1.3,hp:100});
+  else worldObjs.push({t:'barrel',x,z,r:0.7,hp:30});
+}
+// РТ Маяк на западе (-130, 0), Заправка (110, 90), АЭС (0, -135)
+const rts = [{name:'РТ Маяк',x:-130,z:0},{name:'Заправка',x:110,z:90},{name:'АЭС',x:0,z:-135}];
+
+function getWbLevel(){
+  let lvl=0;
+  for(const s of structs){
+    if(Math.hypot(s.x-player.x,s.z-player.z)<7){
+      if(s.t==='wb1') lvl=Math.max(lvl,1);
+      if(s.t==='wb2') lvl=Math.max(lvl,2);
+      if(s.t==='wb3') lvl=Math.max(lvl,3);
+    }
+  }
+  return lvl;
+}
+
+function placeStruct(t){
+  const fx = player.x - Math.sin(player.yaw)*3.5;
+  const fz = player.z - Math.cos(player.yaw)*3.5;
+  let pin = null;
+  if(t==='door'||t==='tc') pin = prompt('Задайте 4-значный PIN-код для кодового замка (или оставьте пустым для соло-замка):','1234');
+  structs.push({t, x:Math.round(fx/2)*2, y:0, z:Math.round(fz/2)*2, ry:player.yaw, tier:0, open:false, pin});
+  closeM('invM');
+}
+
+function equipArmor(tier){
+  wear[0]={t:tier,part:'head'}; wear[1]={t:tier,part:'chest'}; wear[2]={t:tier,part:'legs'};
+  renderCharArmor();
+}
+function renderCharArmor(){
+  const cMap={wood:'#8d6e63',road:'#b0bec5',hqm:'#37474f'};
+  const c = wear[0]?cMap[wear[0].t]:null;
+  document.getElementById('armHead').innerHTML = c?`<rect x="50" y="10" width="40" height="22" rx="6" fill="${c}" stroke="#fff" stroke-width="1"/>`:'';
+  document.getElementById('armChest').innerHTML = c?`<rect x="40" y="62" width="60" height="64" rx="8" fill="${c}" stroke="#fff" stroke-width="1"/>`:'';
+  document.getElementById('armLegs').innerHTML = c?`<rect x="44" y="135" width="22" height="55" rx="4" fill="${c}"/><rect x="74" y="135" width="22" height="55" rx="4" fill="${c}"/>`:'';
+}
+
+// Интерфейс
+function renderHotbar(){
+  const hb=document.getElementById('hotbar'); hb.innerHTML='';
+  hotbar.forEach((it,i)=>{
+    const d=document.createElement('div');
+    d.className='slot'+(i===curSlot?' active':'');
+    const am = ammoInMag[it.id]!==undefined ? `<br><b>${ammoInMag[it.id]}</b>` : '';
+    d.innerHTML=`<div>${it.icon}</div><div>${it.name}${am}</div>`;
+    d.onclick=()=>{
+      curSlot=i; renderHotbar();
+      document.getElementById('build-bar').style.display = it.id==='plan'?'flex':'none';
+    };
+    hb.appendChild(d);
+  });
+}
+renderHotbar();
+
+function openM(id){
+  document.getElementById(id).style.display='block';
+  if(id==='invM'){
+    const wb=getWbLevel(); document.getElementById('wbLvl').textContent=wb;
+    const ig=document.getElementById('invGrid'); ig.innerHTML='';
+    const icons={wood:'🪵',stone:'🪨',metal:'🔩',sulfur:'🟡',hqm:'💎',scrap:'⚙️',cloth:'🧵',gunpowder:'🧨',metal_ore:'⛏️',sulfur_ore:'🟠',hqm_ore:'🔷',arrow:'🏹',ammo9:'🔸',ammo556:'🔹'};
+    const keys=Object.keys(inv);
+    for(let i=0;i<24;i++){
+      const k=keys[i];
+      const cell=document.createElement('div'); cell.className='cell';
+      if(k && inv[k]>0) cell.innerHTML=`<div style="font-size:18px">${icons[k]||'📦'}</div><div style="font-size:9px">${k}</div><span class="cnt">x${inv[k]}</span>`;
+      ig.appendChild(cell);
+    }
+    const ws=document.getElementById('wearSlots'); ws.innerHTML='';
+    for(let i=0;i<7;i++){
+      const c=document.createElement('div'); c.className='cell';
+      c.innerHTML = wear[i] ? `🛡️` : `<span style="opacity:.3">Слот</span>`;
+      ws.appendChild(c);
+    }
+    const cl=document.getElementById('craftList'); cl.innerHTML='';
+    recipes.forEach(r=>{
+      const ok = wb>=r.wb && Object.entries(r.cost).every(([k,v])=>(inv[k]||0)>=v);
+      const costTxt = Object.entries(r.cost).map(([k,v])=>`${k}:${v}`).join(' ');
+      const row=document.createElement('div'); row.className='citem';
+      row.innerHTML=`<div><b>${r.name}</b> <span style="color:#ffab40">[ВБ ${r.wb}]</span><br><span style="color:#aaa;font-size:10px">${costTxt}</span></div>
+      <button ${ok?'':'disabled style="opacity:.4"'} onclick="craftItem('${r.id}')">КРАФТ</button>`;
+      cl.appendChild(row);
+    });
+  }
+  if(id==='furnM'){
+    document.getElementById('furnInfo').textContent=`Железная руда: ${inv.metal_ore} | Серная руда: ${inv.sulfur_ore} | МВК-руда: ${inv.hqm_ore} | Дерево: ${inv.wood}`;
+  }
+}
+function closeM(id){document.getElementById(id).style.display='none';}
+function craftItem(id){
+  const r=recipes.find(x=>x.id===id); if(!r)return;
+  for(const [k,v] of Object.entries(r.cost)) inv[k]-=v;
+  r.give(); openM('invM'); renderHotbar();
+}
+function smelt(type){
+  if(type==='metal'&&inv.metal_ore>=10&&inv.wood>=5){inv.metal_ore-=10;inv.wood-=5;inv.metal+=10;}
+  if(type==='sulfur'&&inv.sulfur_ore>=10&&inv.wood>=5){inv.sulfur_ore-=10;inv.wood-=5;inv.sulfur+=10;}
+  if(type==='hqm'&&inv.hqm_ore>=5&&inv.wood>=10){inv.hqm_ore-=5;inv.wood-=10;inv.hqm+=5;}
+  openM('furnM');
+}
+
+// Управление джойстиком и камерой
+let moveX=0, moveZ=0, joyId=null, lookId=null, lastLX=0, lastLY=0;
+const joy=document.getElementById('joy'), knob=document.getElementById('knob');
+joy.addEventListener('touchstart',e=>{e.stopPropagation();const t=e.changedTouches[0];joyId=t.identifier;updJoy(t);},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===joyId)updJoy(t);},{passive:false});
+joy.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===joyId){joyId=null;moveX=0;moveZ=0;knob.style.transform='translate(0,0)';}});
+function updJoy(t){
+  const r=joy.getBoundingClientRect(), dx=t.clientX-(r.left+55), dy=t.clientY-(r.top+55);
+  const d=Math.min(40,Math.hypot(dx,dy)), a=Math.atan2(dy,dx);
+  moveX=Math.cos(a)*(d/40); moveZ=Math.sin(a)*(d/40);
+  knob.style.transform=`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px)`;
+}
+
+canvas.addEventListener('touchstart',e=>{
+  for(const t of e.changedTouches) if(lookId===null){lookId=t.identifier;lastLX=t.clientX;lastLY=t.clientY;}
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches) if(t.identifier===lookId){
+    player.yaw -= (t.clientX-lastLX)*0.006;
+    player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - (t.clientY-lastLY)*0.005));
+    lastLX=t.clientX; lastLY=t.clientY;
+  }
+},{passive:true});
+canvas.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===lookId)lookId=null;});
+
+function jump(){if(player.y<=1.85) player.vy=6.5;}
+function toggleZoom(){player.zoom=!player.zoom;}
+function reloadW(){
+  const w=hotbar[curSlot].id;
+  if(ammoInMag[w]!==undefined){ammoInMag[w]=maxMag[w];renderHotbar();}
+}
+function interact(){
+  for(const s of structs){
+    if(Math.hypot(s.x-player.x,s.z-player.z)<4.5 && (s.t==='door'||s.t==='tc')){
+      if(s.pin){
+        const code=prompt('Введите 4-значный PIN-код замка:','');
+        if(code!==s.pin){alert('Неверный код!');return;}
+      }
+      s.open=!s.open;
+    }
+  }
+}
+function upgradeHit(){
+  for(const s of structs){
+    if(Math.hypot(s.x-player.x,s.z-player.z)<5 && s.tier<2){
+      if(s.tier===0 && inv.stone>=50){inv.stone-=50;s.tier=1;}
+      else if(s.tier===1 && inv.metal>=50){inv.metal-=50;s.tier=2;}
+    }
+  }
+}
+
+document.getElementById('fireBtn').addEventListener('touchstart',e=>{e.preventDefault();attack();});
+document.getElementById('fireBtn').addEventListener('click',attack);
+function attack(){
+  player.swing=1.0;
+  const w=hotbar[curSlot].id;
+  if(w==='plan'){
+    const fx = Math.round((player.x - Math.sin(player.yaw)*4)/3)*3;
+    const fz = Math.round((player.z - Math.cos(player.yaw)*4)/3)*3;
+    if(inv.wood>=30){inv.wood-=30; structs.push({t:bType,x:fx,y:0,z:fz,ry:0,tier:0});}
+    return;
+  }
+  if(ammoInMag[w]!==undefined){
+    if(ammoInMag[w]<=0) return;
+    ammoInMag[w]--; renderHotbar();
+  }
+  // Добыча ресурсов / лут бочек перед игроком
+  const fx = player.x - Math.sin(player.yaw)*3.2;
+  const fz = player.z - Math.cos(player.yaw)*3.2;
+  for(let i=worldObjs.length-1;i>=0;i--){
+    const o=worldObjs[i];
+    if(Math.hypot(o.x-fx,o.z-fz)<2.6){
+      if(o.t==='tree') inv.wood+=25;
+      if(o.t==='rock'){inv.stone+=20;inv.metal_ore+=8;inv.sulfur_ore+=5;}
+      if(o.t==='barrel'){inv.scrap+=15;inv.cloth+=5;worldObjs.splice(i,1);}
+    }
+  }
+}
+
+// Мультиплеер WebSocket
+let ws=null; const peers={};
+function connectWS(){
+  const addr=document.getElementById('wsUrl').value.trim();
+  try{
+    ws=new WebSocket('ws://'+addr);
+    ws.onopen=()=>{document.getElementById('netStat').textContent='Онлайн';document.getElementById('netStat').style.color='#4caf50';};
+    ws.onclose=()=>{document.getElementById('netStat').textContent='Отключено';document.getElementById('netStat').style.color='#ff5252';};
+    ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.id)peers[d.id]=d;};
+  }catch(err){alert('Ошибка подключения');}
+}
+
+// Коллизии
+function canMove(nx,nz){
+  if(Math.hypot(nx,nz)>192) return false;
+  for(const o of worldObjs) if(Math.hypot(nx-o.x,nz-o.z)<o.r+0.4) return false;
+  for(const s of structs) if((s.t==='wall'||s.t==='wb1'||s.t==='wb2'||s.t==='wb3'||s.t==='tc') && Math.hypot(nx-s.x,nz-s.z)<1.2) return false;
+  return true;
+}
+
+// Главный цикл
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  if(player.swing>0) player.swing=Math.max(0,player.swing-dt*4);
+
+  // Движение
+  const spd=7.5;
+  const vx=(-Math.sin(player.yaw)*(-moveZ) + Math.cos(player.yaw)*moveX)*spd*dt;
+  const vz=(-Math.cos(player.yaw)*(-moveZ) - Math.sin(player.yaw)*moveX)*spd*dt;
+  if(canMove(player.x+vx,player.z)) player.x+=vx;
+  if(canMove(player.x,player.z+vz)) player.z+=vz;
+
+  // Гравитация и подъём по лестнице
+  let floorY=1.8;
+  for(const s of structs) if(s.t==='stairs' && Math.hypot(player.x-s.x,player.z-s.z)<2.2) floorY=4.8;
+  player.vy -= 16*dt; player.y += player.vy*dt;
+  if(player.y<=floorY){player.y=floorY;player.vy=0;}
+
+  if(ws && ws.readyState===1) ws.send(JSON.stringify({x:player.x,y:player.y,z:player.z,yaw:player.yaw,w:hotbar[curSlot].id}));
+
+  // Обновление HUD
+  let locName='Остров Rust';
+  for(const r of rts) if(Math.hypot(player.x-r.x,player.z-r.z)<35) locName=r.name;
+  document.getElementById('loc').textContent=`${locName} | ВБ: ${getWbLevel()} | Скрап: ${inv.scrap}`;
+
+  // Рендер 3D
+  gl.clearColor(0.68, 0.84, 0.96, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+
+  const fov = player.zoom ? 0.42 : 1.05;
+  gl.uniformMatrix4fv(uProj,false,mat4Persp(fov,canvas.width/canvas.height,0.1,600));
+  gl.uniformMatrix4fv(uView,false,mat4View(player.x,player.y,player.z,player.yaw,player.pitch));
+  gl.uniform1f(uTime,now*0.001);
+
+  // Солнце и облака
+  drawBox(160, 145, -220, 22, 22, 22, [1.0, 0.92, 0.55], 0);
+  for(const c of clouds){
+    c.x += dt*2.5; if(c.x>260) c.x=-260;
+    drawBox(c.x, c.y, c.z, c.s, 4, c.s*0.6, [0.98, 0.98, 1.0], 0);
+  }
+
+  // Море с волнами и Остров
+  drawBox(0, -0.4, 0, 900, 0.2, 900, [0.08, 0.45, 0.65], 2);
+  drawBox(0, -0.1, 0, 380, 0.4, 380, [0.3, 0.48, 0.22], 1);
+
+  // Природа и тени на земле
+  for(const o of worldObjs){
+    if(Math.hypot(o.x-player.x,o.z-player.z)>150) continue;
+    drawBox(o.x, 0.12, o.z, o.r*2.4, 0.05, o.r*2.4, [0.12, 0.2, 0.1], 0); // Тень
+    if(o.t==='tree'){
+      drawBox(o.x, 3.0, o.z, 0.7, 6.0, 0.7, [0.38, 0.24, 0.14], 3);
+      drawBox(o.x, 6.8, o.z, 3.6, 3.2, 3.6, [0.18, 0.36, 0.14], 3);
+    } else if(o.t==='rock'){
+      drawBox(o.x, 0.9, o.z, 2.2, 1.8, 2.0, [0.48, 0.50, 0.52], 3);
+    } else if(o.t==='barrel'){
+      drawBox(o.x, 0.65, o.z, 0.9, 1.3, 0.9, [0.72, 0.26, 0.18], 3);
+    }
+  }
+
+  // РТ Маяк, Заправка, АЭС
+  drawBox(-130, 12, 0, 5, 24, 5, [0.75, 0.72, 0.68], 3);
+  drawBox(-130, 25, 0, 4, 3, 4, [1.0, 0.85, 0.3], 0);
+  drawBox(110, 3, 90, 12, 6, 8, [0.65, 0.35, 0.22], 3);
+  drawBox(0, 10, -135, 14, 20, 14, [0.55, 0.57, 0.6], 3);
+
+  // Постройки игрока
+  const tierCols=[[0.58,0.38,0.20],[0.55,0.56,0.58],[0.32,0.38,0.44]];
+  for(const s of structs){
+    const c=tierCols[s.tier||0];
+    if(s.t==='found') drawBox(s.x,0.2,s.z,3,0.4,3,c,3);
+    if(s.t==='wall') drawBox(s.x,1.6,s.z,3,3,0.3,c,3);
+    if(s.t==='win'){drawBox(s.x,0.6,s.z,3,1.1,0.3,c,3);drawBox(s.x,2.6,s.z,3,1.0,0.3,c,3);}
+    if(s.t==='doorway'){drawBox(s.x-1.0,1.6,s.z,1.0,3,0.3,c,3);drawBox(s.x+1.0,1.6,s.z,1.0,3,0.3,c,3);}
+    if(s.t==='stairs') drawBox(s.x,1.5,s.z,2.6,0.3,3.6,c,3,0,0.65);
+    if(s.t==='roof') drawBox(s.x,3.1,s.z,3,0.3,3,c,3);
+    if(s.t==='door') drawBox(s.x+(s.open?0.9:0),1.3,s.z+(s.open?0.8:0),1.4,2.5,0.18,[0.45,0.25,0.12],3,s.open?1.5:0);
+    if(s.t==='tc') drawBox(s.x,1.1,s.z,1.1,2.1,0.7,[0.52,0.34,0.18],3);
+    if(s.t==='furn') drawBox(s.x,0.8,s.z,1.2,1.5,1.2,[0.45,0.45,0.48],3);
+    if(s.t==='wb1') drawBox(s.x,0.6,s.z,1.8,1.1,0.9,[0.55,0.36,0.18],3);
+    if(s.t==='wb2') drawBox(s.x,0.65,s.z,1.9,1.2,1.0,[0.35,0.45,0.55],3);
+    if(s.t==='wb3') drawBox(s.x,0.7,s.z,2.0,1.3,1.1,[0.75,0.25,0.20],3);
+  }
+
+  // Другие игроки из мультиплеера
+  for(const p of Object.values(peers)){
+    drawBox(p.x, p.y-0.7, p.z, 0.7, 1.5, 0.5, [0.25, 0.55, 0.85], 3, p.yaw);
+    drawBox(p.x, p.y+0.3, p.z, 0.45, 0.45, 0.45, [0.88, 0.72, 0.58], 3, p.yaw);
+  }
+
+  // Детализированное оружие от 1-го лица (в пространстве камеры)
+  gl.uniformMatrix4fv(uView,false,new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]));
+  const sw = Math.sin(player.swing*Math.PI)*0.18;
+  const wId = hotbar[curSlot].id;
+  if(wId==='rock'){
+    drawBox(0.36, -0.26-sw*0.4, -0.62-sw, 0.24, 0.22, 0.26, [0.46,0.48,0.50], 3, 0.4, 0.3);
+    drawBox(0.32, -0.22-sw*0.4, -0.58-sw, 0.16, 0.15, 0.18, [0.38,0.40,0.42], 3, -0.2, 0.5);
+  } else if(wId==='bow'){
+    drawBox(0.34, -0.24, -0.65, 0.04, 0.65, 0.05, [0.55,0.34,0.16], 3, 0, 0.15);
+    drawBox(0.34, -0.24, -0.58, 0.01, 0.62, 0.01, [0.9,0.9,0.85], 0);
+    if(ammoInMag.bow>0) drawBox(0.34, -0.24, -0.72, 0.02, 0.02, 0.55, [0.7,0.55,0.3], 3);
+  } else if(wId==='ak'){
+    drawBox(0.32, -0.26, -0.52, 0.08, 0.12, 0.28, [0.55,0.30,0.14], 3); // Приклад
+    drawBox(0.32, -0.24, -0.76, 0.08, 0.11, 0.34, [0.22,0.24,0.26], 3); // Коробка
+    drawBox(0.32, -0.23, -1.05, 0.04, 0.04, 0.35, [0.16,0.18,0.20], 3); // Ствол
+    drawBox(0.32, -0.36, -0.80, 0.06, 0.22, 0.09, [0.75,0.32,0.15], 3, 0, -0.25); // Рожок
+  } else if(wId==='bolt'){
+    drawBox(0.32, -0.27, -0.72, 0.08, 0.11, 0.65, [0.48,0.28,0.14], 3); // Ложе
+    drawBox(0.32, -0.22, -1.12, 0.04, 0.04, 0.45, [0.18,0.20,0.22], 3); // Длинный ствол
+    drawBox(0.32, -0.15, -0.76, 0.06, 0.06, 0.28, [0.12,0.14,0.16], 3); // Оптический прицел
+  } else {
+    drawBox(0.32, -0.25, -0.72, 0.07, 0.11, 0.42, [0.25,0.27,0.30], 3);
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
